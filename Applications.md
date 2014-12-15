@@ -13,16 +13,32 @@ Application:
 ```java
     class WaterSaver extend TockApp implements BLEUser{
         private static ResourceManager rm;
-        void init(ResourceManager rm){
-            this.rm = rm;
+        private byte mTemperature;
+        private int mFlow;
+        private SensorResource
+
+
+        void onBoot(ResourceManager resourcemanager){
+            this.rm = resourcemanager;
+            
+            rm.getResources(Platforms.Storm.Sensors.Temperature).
+        }
+
+        void onWakeUp(){
+
+        }
+
+        void onEnteringLP(){
         }
 
     }
-
+```
 
 ### C'ish Style ###
 ____
 
+```c
 
+```
 ### Ideal'ish Style ###
 ____
