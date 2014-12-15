@@ -10,6 +10,7 @@ ____
 
 Application:
 
+```java
     class WaterSaver extend TockApp implements BLEUser{
         private static ResourceManager rm;
         void init(ResourceManager rm){
