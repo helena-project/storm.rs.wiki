@@ -20,26 +20,85 @@ ____
 Application:
 
 ```java
-    class WaterSaver extend TockApp implements BLEUser{
+    class WaterSaver extends TockApp implements BLEUser, SensorUser{
         private static ResourceManager rm;
         private byte mTemperature;
         private int mFlow;
-        private SensorResource
+        private SensorResource mTemperatureResource;
+        private SensorResource mFlowResource;
+        private usigned int mStorageCapacity = 1000;
+        private StorageResource mStorageResource;
+        private static final int mPeriod = 1000;
+        private boolean mReading; 
+        private boolean mConnected;
+        private BLEDevice mDataOut;
+        private DataRecord dr;
 
 
-        void onBoot(ResourceManager resourcemanager){
+        //called when the application is started
+        public void onBoot(ResourceManager resourcemanager){
             this.rm = resourcemanager;
+            mDataOut = null;
+            dr = new DataRecord(); //assuming some serializible implemented class
+            //get a resource from kernel
+            mTemperature = rm.getResource(Platforms.Storm.Sensors.Temperature);
+            //the application never accesses resources, instead, resrouce write data to
+            //applications variable
+            //this way the application or driver cannot pass the resource anywere else
+            mTemperature.updateWithReading(mTemperature, 1000);
+            mFlow = rm.getResource(Platforms.Storm.Sensors.Flow);
+            mStorageResource = rm.getRsource(Platform.Storm.Flash);
+            //some syntactic sugar for flash
+            mStorageResource.create(Tock.Storage.CircularBuffer, Tock.Storage.Types.FIFO, sizeof(DataRecordImpl)*mStorageCapacity);
+            //configure BLE, jsut a place holder
+            rm.getResource(Platforms.Storm.BLE).setBLEService('ble_service_descrition.xml');
             
-            rm.getResources(Platforms.Storm.Sensors.Temperature).
         }
 
-        void onWakeUp(){
+        //called after period sleep
+        public void onWakeUp(){
 
         }
-
-        void onEnteringLP(){
+        //somebody connected to the provided service
+        public void BLEUser.serviceSubscribed(BLEDevice ble){
+            mConnected = true;
+            mDataOut = ble;
+        }
+        
+        public void BLEUser.dataSent(boolean status){
+            if(!mStorageResource.isEmpty() && mConnected && mDataOut){
+                   DataRecord dr = mStorageResource.getFirst();
+                   boolean status = mDataOut.send(dr);
+                   if (status){
+                       mStorageResource.delete(dr);
+                   }
+            }
+        }
+        
+        public void BLEUser.serviceUnSubscribed(BLEDevice ble){
+            mConnected = false;
+            mDataOut = null;
+        }
+        
+        public void mTemperatureResource.onReadingUpdated(boolean status){
+            if (status){
+            }
         }
 
+        public void onEnteringLP(){
+        }
+        
+        private void storeRecord(DataRecord dr){
+            if(mConnected && mDataOut){
+                boolean status = mDataOut.send(dr);
+                if (!status) {
+                    mStorageResource.write(dr);
+                }
+            } else {
+                mStorageResource.write(dr);
+            }
+        }
+        
     }
 ```
 
