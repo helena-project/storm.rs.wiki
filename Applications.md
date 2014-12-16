@@ -33,6 +33,8 @@ Application:
         private boolean mConnected;
         private BLEDevice mDataOut;
         private DataRecord dr;
+        private final static String APP_KEY = "r7\.wp!&Q}7{DXMF9kNVEzR7>,uo{>K\xelxdCvbD=osP(ZSjlI~e}VKQ*eyy[\"
+
 
 
         //called when the application is started
@@ -49,6 +51,7 @@ Application:
             mFlow = rm.getResource(Platforms.Storm.Sensors.Flow);
             mStorageResource = rm.getRsource(Platform.Storm.Flash);
             //some syntactic sugar for flash
+            mStorageResource.setEncryptionKey(APP_KEY);
             mStorageResource.create(Tock.Storage.CircularBuffer, Tock.Storage.Types.FIFO, sizeof(DataRecordImpl)*mStorageCapacity);
             //configure BLE, jsut a place holder
             rm.getResource(Platforms.Storm.BLE).setBLEService('ble_service_descrition.xml');
