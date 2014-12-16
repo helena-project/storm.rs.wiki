@@ -33,7 +33,7 @@ Application:
         private boolean mConnected;
         private BLEDevice mDataOut;
         private DataRecord dr;
-        private final static String APP_KEY = "r7\.wp!&Q}7{DXMF9kNVEzR7>,uo{>K\xelxdCvbD=osP(ZSjlI~e}VKQ*eyy[\"
+        private final static String APP_KEY = "xxxxxxx"
 
 
 
