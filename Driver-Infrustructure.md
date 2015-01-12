@@ -1,5 +1,3 @@
-# Driver Infrastructure
-
 This document provides a detailed overview of the proposed TockOS driver
 infrastructure.
 
