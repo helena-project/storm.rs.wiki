@@ -24,7 +24,7 @@ supplying the necessary interface. Platform drivers and device drivers operate
 independently; device drivers need not have knowledge of a platform driver's
 implementation and vice versa.
 
-## Device Drivers and Platform Drivers
+## Device Drivers
 
 Device drivers are instantiated declaratively via a device tree. Device trees in
 TockOS are similar to device trees in Linux, except that they are verified at
@@ -64,9 +64,6 @@ device_tree!(
   }
 );
 ```
-
-Let's walk through each of these drivers as each makes use of a unique feature
-of the device tree syntax and semantics.
 
 The first device declared is the `red_led` device. The name `red_led` is
 arbitrary; a handle to the device with that name will be available to the
@@ -116,31 +113,30 @@ The device tree declared above is transformed at compile time into the following
 Rust code:
 
 ```rust
-let red_led = drivers::led::GPIOLed(gpio_4);
-red_led.initialize();
+let red_led = drivers::led::GPIOLed::init(gpio_4);
 
-let green_led = drivers::led::GPIOLed(gpio_4);
-green_len.initialize();
+let green_led = drivers::led::GPIOLed::init(gpio_4);
 
-let temperature = drivers::bit_bang::Temperature(gpio_0, gpio_1, gpio_2);
-temperature.initialize();
+let temperature = drivers::bit_bang::Temperature::init(gpio_0, gpio_1, gpio_2);
 
-let console = drivers::uart::Console(usart_3.as_UART());
-console.initialize(drivers::uart::Console::InitParams {
-  baud_rate: 115200,
-  data_bits: 8,
-  parity: 0,
-  stop_bits: 1
-});
+let console = drivers::uart::Console::init(usart_3.as_UART(),
+  drivers::uart::Console::InitParams {
+    baud_rate: 115200,
+    data_bits: 8,
+    parity: 0,
+    stop_bits: 1
+  }
+);
 
-let flash = drivers::spi::MTDFlashM25P80(usart_0.as_SPIMaster);
-flash.initialize(drivers::spi::MTDFlashM25P80::InitParams {
-  max_tx_lines: 2,
-  max_rx_lines: 2,
-  max_frequency: 50e6,
-  size: 0x1000000,
-  status_indicator: Some(&green_led);
-});
+let flash = drivers::spi::MTDFlashM25P80::init(usart_0.as_SPIMaster,
+  drivers::spi::MTDFlashM25P80::InitParams {
+    max_tx_lines: 2,
+    max_rx_lines: 2,
+    max_frequency: 50e6,
+    size: 0x1000000,
+    status_indicator: Some(&green_led);
+  }
+);
 ```
 
 The following is an implementation aside:
@@ -148,7 +144,7 @@ The following is an implementation aside:
 Note: We could do something like:
 
 ```rust
-flash.initialize(drivers::spi::MTDFlashM25P80::InitParams {
+flash.init(drivers::spi::MTDFlashM25P80::InitParams {
   max_tx_lines: 2,
   max_rx_lines: 2,
   max_frequency: 50e6,
@@ -194,7 +190,15 @@ ID, PATH := { as defined by Rust }
 
 ## Platform Drivers
 
-Here's an example:
+Platform drivers are instantiated declaratively via the `platform_tree!` macro.
+They are declared similarly to device drivers except that the platform name is
+the first macro parameter (s4mlxx below) and no resource requirements are
+declared. The path name for the type is rooted at `::platform::platform_name::`
+where `platform_name` is the macro's first parameter. `platform_name` can be
+overridden on a per device basis by specifying the path.
+
+The example below declares a platform with a CortexM4 processor, 27 GPIOs, 1
+USART with SPI mode availability, and 3 USARTS without SPI mode.
 
 ```rust
 platform_tree!(s4mlxx,
@@ -210,7 +214,7 @@ platform_tree!(s4mlxx,
     };
   };
 
-  gpio@[0..26] = GPIO;
+  gpio@[0..26] = cortex_common::GPIO;
 
   usart@0 = SPI_USART {
     base_address = 0x40024000;
@@ -229,39 +233,72 @@ platform_tree!(s4mlxx,
   };
 );
 ```
-...which becomes...
+
+This platform tree is compliled to the following Rust code:
+
 ```rust
 fn main() {
   use platform::s4mlxx;
-  s4mlxx::platform_init_start();
+  s4mlxx::init_start();
 
-  let cpu_0 = s4mlxx::platform::CortexM4 {
-    clock: 12e6,
-    mpu_present: true,
-    nvic: &nvic,
-    pll: s4mlxx::platform::CortexM4::PLL {
-      m: 50,
-      n: 3,
-      divisor: 4
+  let cpu_0 = s4mlxx::CortexM4::init(
+    s4mlxx::CortexM4::InitParams {
+      location: 0,
+      clock: 12e6,
+      mpu_present: true,
+      nvic: &nvic,
+      pll: s4mlxx::CortexM4::PLL {
+        m: 50,
+        n: 3,
+        divisor: 4
+      }
     }
-  }
+  );
 
-  let gpio_n = s4mlxx::platform::GPIO {
-    location: n,
+  let gpio_0 = cortex_common::GPIO::init(
+    cortex_common::GPIO::InitParams {
+      location: 0
+    }
   };
 
-  let usart_0 = s4mlxx::platform::SPI_USART {
-    location: 0,
-    base_address: 0x40024000
+  { gpio_1 ... gpio_25 }
+
+  let gpio_26 = s4mlxx::GPIO::init(
+    s4mlxx::GPIO::InitParams {
+      location: 26
+    }
   };
 
-  let usart_n = s4mlxx::platform::USART {
-    location: n,
-    base_address: 0x40024000
-  };
+  let usart_0 = s4mlxx::SPI_USART::init(
+    s4mlxx::SPI_USART::InitParams {
+      location: 0,
+      base_address: 0x40024000
+    }
+  );
+
+  let usart_1 = s4mlxx::USART::init(
+    s4mlxx::USART::InitParams {
+      location: 1,
+      base_address: 0x40024000
+    }
+  );
+
+  { ... usart_2 ... }
+
+  let usart_3 = s4mlxx::USART::init(
+    s4mlxx::USART::InitParams {
+      location: 3,
+      base_address: 0x40024000
+    }
+  );
 
   /* device init inlined here */
 
-  s4mlxx::platform_init_done();
+  s4mlxx::init_done();
 }
 ```
+
+Note that the functions `platform_name::init_start()` and
+`platform_name::init_done()` are called before and after platform
+initialization, respectively. Properties beginning with a `_` are ignored, and
+paths of nested items are rooted at the parent's path.
