@@ -98,8 +98,8 @@ event log and handling events as it sees fit.
 ### Publishing (_with_ application notification)
 
 When an application has asked the kernel to be notified about publication, the
-kernel traps on writes to that event type's header. The kernel can then dispatch
-events when the header is updated by the publisher.
+kernel traps on writes to the publisher's version of the event type header. The
+kernel can then dispatch events when the header is updated by the publisher.
 
 ### Discovery
 
